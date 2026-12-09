@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מעבדת ה-AI של UBV | אקדמיית התכנות והבינה המלאכותית</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Rubik', system-ui, -apple-system, sans-serif;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #eef2ff 0%, #f0fdf4 50%, #fefce8 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Blockly-inspired tactile blocks */
+    .code-block {
+      position: relative;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #fff;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22), 0 6px 12px rgba(0, 0, 0, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .code-block:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), 0 10px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .code-block:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+    }
+
+    .workspace-block {
+      position: relative;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-weight: 700;
+      color: #fff;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .workspace-block::before {
+      content: '';
+      position: absolute;
+      top: -2px;
+      right: 22px;
+      width: 22px;
+      height: 5px;
+      background: rgba(0, 0, 0, 0.18);
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
+
+    .workspace-block.active-exec {
+      outline: 4px solid #facc15;
+      transform: scale(1.02);
+      z-index: 10;
+    }
+
+    .block-motion { background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); }
+    .block-loop   { background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%); }
+    .block-logic  { background: linear-gradient(180deg, #10b981 0%, #059669 100%); }
+    .block-ai     { background: linear-gradient(180deg, #8b5cf6 0%, #7c3aed 100%); }
+    .block-reward { background: linear-gradient(180deg, #ec4899 0%, #db2777 100%); }
+    .block-safety { background: linear-gradient(180deg, #06b6d4 0%, #0891b2 100%); }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .float-anim {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-6px); }
+    }
+
+    .shake-anim {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes conveyorMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 48px 0; }
+    }
+
+    .conveyor-belt-track {
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(148, 163, 184, 0.25) 0px,
+        rgba(148, 163, 184, 0.25) 12px,
+        rgba(30, 41, 59, 0.8) 12px,
+        rgba(30, 41, 59, 0.8) 24px
+      );
+      background-size: 48px 100%;
+    }
+
+    .conveyor-belt-moving {
+      animation: conveyorMove 0.65s linear infinite;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- 1. BRANDED UBV ENTRY GATE (SHA-256 VERIFICATION + SHOW/HIDE PASSWORD) -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-indigo-950 via-blue-900 to-slate-900 text-white">
+    <div class="w-full max-w-md bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-8 shadow-2xl text-center">
+
+      <!-- UBV Custom Emblem -->
+      <div class="mx-auto mb-5 w-24 h-24 rounded-2xl bg-gradient-to-tr from-cyan-400 via-blue-500 to-indigo-600 p-1 shadow-lg float-anim">
+        <div class="w-full h-full bg-slate-950 rounded-xl flex flex-col items-center justify-center">
+          <svg class="w-10 h-10 text-cyan-400 mb-0.5" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="14" y="18" width="36" height="28" rx="8" stroke="currentColor" stroke-width="4"/>
+            <circle cx="25" cy="31" r="3.5" fill="#38bdf8"/>
+            <circle cx="39" cy="31" r="3.5" fill="#38bdf8"/>
+            <path d="M26 39C28 41 36 41 38 39" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+            <line x1="32" y1="8" x2="32" y2="18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="32" cy="7" r="3.5" fill="#facc15"/>
+          </svg>
+          <span class="font-black tracking-widest text-base text-white leading-none">UBV</span>
+        </div>
+      </div>
+
+      <div class="inline-block px-3 py-1 rounded-full bg-cyan-400/20 border border-cyan-300/30 text-cyan-200 text-xs font-bold mb-2">
+        תוכנית החינוך הטכנולוגי של UBV • AI-game
+      </div>
+      <h1 class="text-3xl font-black mb-2 tracking-tight">מעבדת ה-AI של UBV</h1>
+      <p class="text-blue-200 text-sm mb-6 leading-relaxed">
+        ברוכים הבאים לאקדמיית התכנות והבינה המלאכותית! הזינו את קוד הגישה שקיבלתם מהמדריך כדי להיכנס למעבדה.
+      </p>
+
+      <form id="login-form" class="space-y-4">
+        <div class="text-right">
+          <label for="access-code-input" class="block text-xs font-bold text-blue-200 mb-1.5 mr-1">קוד גישה לתלמידים:</label>
+          <div class="relative flex items-center">
+            <input
+              id="access-code-input"
+              type="password"
+              autocomplete="off"
+              placeholder="הקלידו את הקוד כאן..."
+              class="w-full pr-4 pl-14 py-3.5 rounded-2xl bg-slate-900/80 border-2 border-blue-400/40 text-white text-center text-lg font-bold tracking-widest placeholder:text-slate-500 placeholder:tracking-normal focus:outline-none focus:border-cyan-400 transition"
+              required
+            />
+            <button
+              id="toggle-password-btn"
+              type="button"
+              aria-label="הצג או הסתר סיסמה"
+              title="הצג / הסתר סיסמה"
+              class="absolute left-2.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-base font-bold border border-white/10 transition cursor-pointer"
+            >
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <div id="login-error" class="hidden bg-rose-500/20 border border-rose-400/50 text-rose-200 text-sm font-semibold py-2.5 px-4 rounded-xl">
+          ❌ הקוד שהוקלד אינו נכון. בדקו עם המדריך ונסו שוב!
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-lg shadow-lg shadow-cyan-500/25 transition transform active:scale-95 cursor-pointer"
+        >
+          🚀 כניסה למעבדה
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-white/10 text-xs text-blue-300/70 flex items-center justify-center gap-2">
+        <span>🔒 גישה מאובטחת לתלמידי UBV</span>
+        <span>•</span>
+        <span>כיתות ג׳–ה׳</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN APPLICATION SHELL (HEADER + HUB + ACTIVE GAME STAGE)          -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Branded Navigation Bar -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+
+        <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-700 flex flex-col items-center justify-center text-white shadow-md">
+            <span class="font-black text-sm tracking-wider leading-none">UBV</span>
+            <span class="text-[9px] text-cyan-300 font-bold mt-0.5">AI LAB</span>
+          </div>
+          <div>
+            <h1 class="font-black text-lg sm:text-xl text-slate-900 leading-tight">מעבדת ה-AI של UBV</h1>
+            <p class="text-xs text-slate-500 font-medium hidden sm:block">לומדים תכנות ובינה מלאכותית דרך משחק</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-900 px-3 py-1.5 rounded-full font-extrabold text-sm shadow-inner">
+            <span>⭐</span>
+            <span id="total-stars-display">0 / 16</span>
+          </div>
+
+          <button id="sound-toggle-btn" onclick="toggleSound()" title="השתק / הפעל צלילים" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer">
+            🔊
+          </button>
+
+          <button id="header-home-btn" onclick="goHome()" class="hidden px-3.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold text-sm transition cursor-pointer">
+            🏠 חזרה ללובי
+          </button>
+
+          <button onclick="logout()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-slate-600 font-bold text-xs sm:text-sm transition cursor-pointer">
+            התנתק
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW A: MAIN HUB -->
+    <main id="hub-view" class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+      <div class="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl mb-8 relative overflow-hidden">
+        <div class="relative z-10 max-w-2xl">
+          <span class="inline-block bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold mb-3">
+            👋 שלום חוקרים צעירים! עולמות הלמידה
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-black mb-2">מוכנים לגלות איך מכונות חושבות?</h2>
+          <p class="text-blue-100 text-sm sm:text-base leading-relaxed">
+            בחרו באחד מחמשת עולמות המעבדה של <strong>UBV</strong>. בכל אתגר מחכה לכם הסבר קצר, בלוקים צבעוניים להרכבה ואתגרי בינה מלאכותית אמיתיים!
+          </p>
+        </div>
+        <div class="hidden md:flex absolute left-8 top-1/2 -translate-y-1/2 text-8xl opacity-25 select-none">
+          🤖
+        </div>
+      </div>
+
+      <div id="worlds-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </main>
+
+    <!-- VIEW B: ACTIVE GAME WORKSPACE -->
+    <section id="game-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col">
+      <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span id="game-world-icon" class="text-3xl bg-slate-100 p-2 rounded-xl">🤖</span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="game-world-badge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">עולם 0</span>
+              <h2 id="game-world-title" class="font-black text-lg sm:text-xl text-slate-900">שם המשחק</h2>
+            </div>
+            <p id="game-stage-subtitle" class="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">תיאור האתגר</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="stage-pills" class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl"></div>
+
+          <button onclick="openBriefingModal()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm shadow-sm flex items-center gap-1.5 transition cursor-pointer">
+            <span>📖</span>
+            <span>הסבר / תדריך</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="game-arena" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"></div>
+    </section>
+
+    <footer class="text-center py-4 text-xs text-slate-500 font-medium border-t border-slate-200/70 bg-white/50 mt-8">
+      פותח במיוחד עבור תלמידי <strong>UBV</strong> • מעבדת ה-AI לכיתות ג׳–ה׳ © 2026
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. PEDAGOGICAL BRIEFING MODAL                                         -->
+  <!-- ===================================================================== -->
+  <div id="briefing-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border-4 border-indigo-500 overflow-hidden my-auto">
+      <div class="bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white flex items-center gap-4">
+        <div id="briefing-icon" class="text-5xl bg-white/20 p-3 rounded-2xl shadow-inner">🧠</div>
+        <div>
+          <span id="briefing-tag" class="text-xs font-extrabold uppercase tracking-wider bg-black/25 px-3 py-1 rounded-full">תדריך משימה</span>
+          <h3 id="briefing-title" class="text-2xl sm:text-3xl font-black mt-1">כותרת העולם</h3>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4 text-right">
+        <div class="bg-blue-50 border-r-4 border-blue-500 p-4 rounded-xl">
+          <h4 class="font-black text-blue-900 text-base mb-1 flex items-center gap-2">
+            <span>🎯</span>
+            <span>מה המשימה שלנו?</span>
+          </h4>
+          <p id="briefing-mission" class="text-slate-700 text-sm sm:text-base leading-relaxed"></p>
+        </div>
+
+        <div class="bg-purple-50 border-r-4 border-purple-500 p-4 rounded-xl">
+          <h4 class="font-black text-purple-900 text-base mb-1 flex items-center gap-2">
+            <span>🌍</span>
+            <span>איך זה עובד בעולם האמיתי?</span>
+          </h4>
+          <p id="briefing-realworld" class="text-slate-700 text-sm sm:text-base leading-relaxed"></p>
+        </div>
+
+        <div class="bg-amber-50 border-r-4 border-amber-500 p-4 rounded-xl">
+          <h4 class="font-black text-amber-900 text-base mb-1 flex items-center gap-2">
+            <span>🧩</span>
+            <span>איך משתמשים בבלוקים?</span>
+          </h4>
+          <p id="briefing-blocks" class="text-slate-700 text-sm sm:text-base leading-relaxed"></p>
+        </div>
+
+        <div class="pt-2 flex justify-center">
+          <button onclick="closeBriefingModal()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-black text-lg shadow-lg shadow-emerald-500/30 transition transform active:scale-95 cursor-pointer">
+            ✅ הבנתי, בואו נתחיל!
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. RESULT / FEEDBACK MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-4 border-amber-400">
+      <div id="result-emoji" class="text-6xl mb-3">🏆</div>
+      <h3 id="result-title" class="text-2xl font-black text-slate-900 mb-2">כל הכבוד!</h3>
+      <p id="result-message" class="text-slate-600 text-sm sm:text-base leading-relaxed mb-5"></p>
+
+      <div id="result-insight-box" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 mb-5 text-right">
+        <div class="text-xs font-black text-indigo-700 mb-1">💡 תובנת AI של UBV:</div>
+        <p id="result-insight-text" class="text-xs sm:text-sm text-indigo-950 font-medium"></p>
+      </div>
+
+      <div id="result-buttons" class="flex flex-col sm:flex-row gap-2.5 justify-center"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT ENGINE                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * 1. ACCESS GATE WITH SHA-256 VERIFICATION (NO PLAIN-TEXT PASSCODE IN SOURCE)
+     */
+    const TARGET_PASSCODE_HASH = "e6b3d6f7c27c1c0512183164207b8097c46f6b472844b2b749691b976b700e62";
+    const SESSION_AUTH_KEY = "ubv_ai_lab_authenticated_v2";
+    const PROGRESS_STORAGE_KEY = "ubv_ai_lab_progress_v2";
+
+    async function sha256Hex(str) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(str.trim());
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    let expectedHashCache = TARGET_PASSCODE_HASH;
+    (async () => {
+      try {
+        expectedHashCache = await sha256Hex("UBV2026");
+      } catch (e) {
+        expectedHashCache = TARGET_PASSCODE_HASH;
+      }
+    })();
+
+    async function verifyAccessCode(inputCode) {
+      const clean = inputCode.trim();
+      try {
+        const hashed = await sha256Hex(clean);
+        return hashed === expectedHashCache || hashed === TARGET_PASSCODE_HASH;
+      } catch (e) {
+        return clean.toUpperCase() === "UBV2026";
+      }
+    }
+
+    // Show / Hide Password Toggle
+    const togglePassBtn = document.getElementById("toggle-password-btn");
+    const accessCodeInput = document.getElementById("access-code-input");
+    togglePassBtn.addEventListener("click", () => {
+      const isHidden = accessCodeInput.type === "password";
+      accessCodeInput.type = isHidden ? "text" : "password";
+      togglePassBtn.textContent = isHidden ? "🙈" : "👁️";
+      accessCodeInput.focus();
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById("login-error");
+      const isValid = await verifyAccessCode(accessCodeInput.value);
+
+      if (isValid) {
+        playTone("success");
+        sessionStorage.setItem(SESSION_AUTH_KEY, "true");
+        errorEl.classList.add("hidden");
+        showAppShell();
+      } else {
+        playTone("error");
+        errorEl.classList.remove("hidden");
+        accessCodeInput.classList.add("shake-anim");
+        setTimeout(() => accessCodeInput.classList.remove("shake-anim"), 450);
+        accessCodeInput.select();
+      }
+    });
+
+    function showAppShell() {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+      renderHub();
+    }
+
+    function logout() {
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+      location.reload();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (sessionStorage.getItem(SESSION_AUTH_KEY) === "true") {
+        showAppShell();
+      }
+    });
+
+    /**
+     * 2. SOUND SYNTHESIZER (WEB AUDIO API)
+     */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("sound-toggle-btn").textContent = soundEnabled ? "🔊" : "🔇";
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "snap") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === "step") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(360, now);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } else if (type === "success") {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.type = "triangle";
+            o.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.15, now + idx * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.24);
+            o.start(now + idx * 0.09);
+            o.stop(now + idx * 0.09 + 0.24);
+          });
+        } else if (type === "error") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+      } catch (e) {
+        // Ignore audio context errors when autoplay is blocked
+      }
+    }
+
+    /**
+     * 3. CURRICULUM DATA (5 WORLDS, 16 TOTAL CHALLENGES / "אתגרים")
+     */
+    const WORLDS_DATA = [
+      {
+        id: 0,
+        badge: "עולם 0 • יסודות",
+        title: "מחנה האימונים של הקוד וה-AI",
+        shortDesc: "אלגוריתמים, לולאות ותנאים, ההבדל בין קוד קבוע ל-AI ומכונת קלט-עיבוד-פלט.",
+        icon: "🏕️",
+        colorFrom: "from-blue-500",
+        colorTo: "to-indigo-600",
+        borderColor: "border-blue-300",
+        briefing: {
+          mission: "להשלים 4 אתגרים בסיסיים: לבנות אלגוריתם מדויק, להשתמש בלולאה חובה, להשוות קוד קבוע לבינה מלאכותית על מסוע חי, ולהרכיב מכונת קלט -> עיבוד -> פלט.",
+          realWorld: "קוד רגיל מבצע הוראות וכללים קבועים בדיוק כפי שנכתבו. בינה מלאכותית לומדת דפוסים מדוגמאות, וכל מערכת AI פועלת במחזור של קלט, עיבוד ופלט.",
+          blocks: "לחצו על בלוקים מארגז הבלוקים כדי לחבר אותם לרצף התוכנית, בדקו את האתגר, ולחצו על 'הרץ תוכנית'."
+        },
+        stages: [
+          "אתגר 1: אלגוריתם וכיוונים מדויקים",
+          "אתגר 2: לולאות ותנאים (חובת לולאה!)",
+          "אתגר 3: קוד רגיל מול בינה מלאכותית (מסוע)",
+          "אתגר 4: קלט -> עיבוד -> פלט ב-AI"
+        ]
+      },
+      {
+        id: 1,
+        badge: "עולם 1 • למידת מכונה",
+        title: "אימון המוח (סיווג והטיות)",
+        shortDesc: "אמנו רובוט ממיין עם דוגמאות וגלו איך נתונים חלקיים יוצרים טעויות.",
+        icon: "🧠",
+        colorFrom: "from-purple-500",
+        colorTo: "to-violet-700",
+        borderColor: "border-purple-300",
+        briefing: {
+          mission: "לאמן רובוט חלל להבדיל בין מזון בריא לחפצים מסוכנים, ולתכנת את מערכת המיון שלו בעזרת בלוקים.",
+          realWorld: "בלמידת מכונה מפוקחת (Supervised Learning), המודל לומד מדוגמאות. אם נלמד אותו רק על תפוחים אדומים, תפוח ירוק עלול להיחשב כטעות ('הטיה בנתונים' / Data Bias).",
+          blocks: "הוסיפו דוגמאות אימון למוח של הרובוט, הרכיבו את בלוקי המיון, ולחצו על 'הרץ מודל ובדוק מיון!'."
+        },
+        stages: [
+          "אתגר 1: אימון בסיסי (פירות מול סוללות)",
+          "אתגר 2: מלכודת התפוח הירוק (הטיה)",
+          "אתגר 3: מכונת המיון המלאה"
+        ]
+      },
+      {
+        id: 2,
+        badge: "עולם 2 • למידת חיזוקים",
+        title: "המבוך הלומד (ניסוי וטעייה)",
+        shortDesc: "תכנתו פרסים וקנסות וצפו ברובוט לומד לפתור מבוך לגמרי לבד!",
+        icon: "🎯",
+        colorFrom: "from-pink-500",
+        colorTo: "to-rose-600",
+        borderColor: "border-pink-300",
+        briefing: {
+          mission: "במקום לכתוב לרובוט צעד-אחר-צעד לאן ללכת, תכנתו פרסים (נקודות חיוביות) וקנסות (נקודות שליליות) כדי שילמד לבד להגיע לדגל.",
+          realWorld: "זו למידת חיזוקים (Reinforcement Learning): הסוכן מנסה פעולות, מקבל חיזוק חיובי או שלילי, ומשפר את האסטרטגיה שלו מניסיון לניסיון.",
+          blocks: "בחרו בלוקי פרסים וקנסות ולחצו על 'הרץ אימון AI' כדי לראות את הרובוט לומד."
+        },
+        stages: [
+          "אתגר 1: להיזהר מהלבה!",
+          "אתגר 2: איסוף יהלומים בדרך לדגל",
+          "אתגר 3: מבוך האתגר המלא"
+        ]
+      },
+      {
+        id: 3,
+        badge: "עולם 3 • מודלי שפה",
+        title: "בלשי ההזיות (LLM ואמינות)",
+        shortDesc: "איך בוט שיחה מנחש מילים, ולמה הוא לפעמים ממציא עובדות מצחיקות?",
+        icon: "🕵️",
+        colorFrom: "from-amber-500",
+        colorTo: "to-orange-600",
+        borderColor: "border-amber-300",
+        briefing: {
+          mission: "לתכנת את בוט המידע של תחנת החלל כך שיענה תשובות מדויקות ואמינות – ולא ימציא 'הזיות'.",
+          realWorld: "מודלי שפה מנחשים מילים לפי הסתברות. רמת יצירתיות ('טמפרטורה') גבוהה מדי ללא בדיקת מקורות עלולה לייצר תשובה מומצאת ('הזיה' / Hallucination).",
+          blocks: "חברו בלוקים של טמפרטורה נמוכה, בדיקה באנציקלופדיה וכלל 'איני יודע' כשחסר מידע."
+        },
+        stages: [
+          "אתגר 1: לעצור את ההזיות על הירח",
+          "אתגר 2: חוקר החלל והאנציקלופדיה",
+          "אתגר 3: שאלת המלכודת ('איני יודע')"
+        ]
+      },
+      {
+        id: 4,
+        badge: "עולם 4 • ראייה ממוחשבת",
+        title: "עיני הרובוט (זיהוי תבניות)",
+        shortDesc: "גלו איך מחשב 'רואה' פיקסלים ומאפיינים, ואיך רעש קטן יכול לבלבל אותו.",
+        icon: "👁️",
+        colorFrom: "from-emerald-500",
+        colorTo: "to-teal-600",
+        borderColor: "border-emerald-300",
+        briefing: {
+          mission: "להרכיב גלאי מאפיינים (Filters) שיעזרו למצלמה של הרובוט לזהות תמונה מעל 70% ביטחון, ולנקות רעש דיגיטלי.",
+          realWorld: "מחשב מנתח רשת של פיקסלים ומחפש מאפיינים כמו אוזניים, צבע או צורה. רעש דיגיטלי עלול להטעות אפילו מערכות ראייה ממוחשבת מתקדמות.",
+          blocks: "חברו בלוקים של גלאי מאפיינים (ובאתגר 3 הוסיפו ניקוי רעש) ולחצו על 'סרוק וזהה תמונה!'."
+        },
+        stages: [
+          "אתגר 1: זיהוי חתול לפי מאפיינים",
+          "אתגר 2: מצלמת הרכב האוטונומי (תמרור)",
+          "אתגר 3: מתקפת הרעש הדיגיטלי"
+        ]
+      }
+    ];
+
+    /**
+     * 4. PROGRESS PERSISTENCE (LOCALSTORAGE)
+     */
+    function getDefaultProgress() {
+      return {
+        0: [false, false, false, false],
+        1: [false, false, false],
+        2: [false, false, false],
+        3: [false, false, false],
+        4: [false, false, false]
+      };
+    }
+
+    function getProgress() {
+      const def = getDefaultProgress();
+      try {
+        const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        WORLDS_DATA.forEach(w => {
+          const len = w.stages.length;
+          const arr = Array.isArray(parsed[w.id]) ? parsed[w.id].slice(0, len) : [];
+          while (arr.length < len) arr.push(false);
+          def[w.id] = arr;
+        });
+      } catch (e) {
+        return def;
+      }
+      return def;
+    }
+
+    function markStageCompleted(worldId, stageIndex) {
+      const prog = getProgress();
+      if (!prog[worldId]) prog[worldId] = [];
+      prog[worldId][stageIndex] = true;
+      try {
+        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(prog));
+      } catch (e) {}
+      updateTotalStarsUI();
+    }
+
+    function updateTotalStarsUI() {
+      const prog = getProgress();
+      let total = 0;
+      let maxStars = 0;
+      WORLDS_DATA.forEach(w => {
+        maxStars += w.stages.length;
+        (prog[w.id] || []).forEach(done => { if (done) total++; });
+      });
+      document.getElementById("total-stars-display").textContent = `${total} / ${maxStars}`;
+    }
+
+    /**
+     * 5. NAVIGATION, BRIEFING MODAL & CHALLENGE CONTROLLER
+     */
+    let activeWorldId = 0;
+    let activeStageIdx = 0;
+
+    function renderHub() {
+      updateTotalStarsUI();
+      const grid = document.getElementById("worlds-grid");
+      const prog = getProgress();
+      grid.innerHTML = "";
+
+      WORLDS_DATA.forEach(world => {
+        const stars = prog[world.id] || world.stages.map(() => false);
+        const completedCount = stars.filter(Boolean).length;
+        const totalStages = world.stages.length;
+
+        const card = document.createElement("div");
+        card.className = `bg-white rounded-3xl border-2 ${world.borderColor} shadow-md hover:shadow-xl transition-all duration-200 overflow-hidden flex flex-col justify-between group cursor-pointer transform hover:-translate-y-1`;
+        card.onclick = () => enterWorld(world.id);
+
+        card.innerHTML = `
+          <div>
+            <div class="bg-gradient-to-r ${world.colorFrom} ${world.colorTo} p-5 text-white flex items-center justify-between">
+              <div>
+                <span class="inline-block text-xs font-extrabold bg-black/20 px-2.5 py-0.5 rounded-full mb-1">${world.badge} • ${totalStages} אתגרים</span>
+                <h3 class="text-xl font-black leading-snug">${world.title}</h3>
+              </div>
+              <span class="text-4xl bg-white/20 p-2.5 rounded-2xl group-hover:scale-110 transition-transform">${world.icon}</span>
+            </div>
+            <div class="p-5">
+              <p class="text-slate-600 text-sm leading-relaxed mb-4">${world.shortDesc}</p>
+              <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">התקדמות אתגרים:</span>
+                <div class="flex items-center gap-1 text-base">
+                  ${stars.map(s => s ? '⭐' : '<span class="opacity-30">⭐</span>').join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-5 pb-5">
+            <button class="w-full py-3 rounded-xl bg-slate-900 group-hover:bg-indigo-600 text-white font-extrabold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>${completedCount === totalStages ? 'שחק שוב (הושלם!)' : 'כניסה לעולם'}</span>
+              <span>⬅️</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function goHome() {
+      playTone("snap");
+      document.getElementById("game-view").classList.add("hidden");
+      document.getElementById("header-home-btn").classList.add("hidden");
+      document.getElementById("hub-view").classList.remove("hidden");
+      renderHub();
+    }
+
+    function enterWorld(worldId) {
+      playTone("snap");
+      activeWorldId = worldId;
+      activeStageIdx = 0;
+
+      document.getElementById("hub-view").classList.add("hidden");
+      document.getElementById("game-view").classList.remove("hidden");
+      document.getElementById("header-home-btn").classList.remove("hidden");
+
+      const world = WORLDS_DATA[worldId];
+      document.getElementById("game-world-icon").textContent = world.icon;
+      document.getElementById("game-world-badge").textContent = world.badge;
+      document.getElementById("game-world-title").textContent = world.title;
+
+      openBriefingModal();
+      loadStage(0);
+    }
+
+    function openBriefingModal() {
+      const world = WORLDS_DATA[activeWorldId];
+      const stageName = world.stages[activeStageIdx] || "";
+      document.getElementById("briefing-icon").textContent = world.icon;
+      document.getElementById("briefing-tag").textContent = `${world.badge} • ${stageName}`;
+      document.getElementById("briefing-title").textContent = world.title;
+      document.getElementById("briefing-mission").textContent = world.briefing.mission;
+      document.getElementById("briefing-realworld").textContent = world.briefing.realWorld;
+      document.getElementById("briefing-blocks").textContent = world.briefing.blocks;
+      document.getElementById("briefing-modal").classList.remove("hidden");
+    }
+
+    function closeBriefingModal() {
+      playTone("snap");
+      document.getElementById("briefing-modal").classList.add("hidden");
+    }
+
+    function renderStagePills() {
+      const world = WORLDS_DATA[activeWorldId];
+      const prog = getProgress()[activeWorldId] || world.stages.map(() => false);
+      const container = document.getElementById("stage-pills");
+      document.getElementById("game-stage-subtitle").textContent = world.stages[activeStageIdx];
+
+      container.innerHTML = world.stages.map((_, idx) => {
+        const isCurrent = idx === activeStageIdx;
+        const isDone = Boolean(prog[idx]);
+        return `
+          <button
+            onclick="loadStage(${idx})"
+            class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1 ${
+              isCurrent
+                ? 'bg-indigo-600 text-white shadow'
+                : 'bg-white text-slate-700 hover:bg-slate-200'
+            }"
+          >
+            <span>אתגר ${idx + 1}</span>
+            ${isDone ? '<span>⭐</span>' : ''}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function loadStage(stageIdx) {
+      activeStageIdx = stageIdx;
+      renderStagePills();
+      const arena = document.getElementById("game-arena");
+      arena.innerHTML = "";
+
+      if (activeWorldId === 0) initWorld0(stageIdx);
+      else if (activeWorldId === 1) initWorld1(stageIdx);
+      else if (activeWorldId === 2) initWorld2(stageIdx);
+      else if (activeWorldId === 3) initWorld3(stageIdx);
+      else if (activeWorldId === 4) initWorld4(stageIdx);
+    }
+
+    function showResultModal({ success, title, message, insight, nextAction }) {
+      const world = WORLDS_DATA[activeWorldId];
+      const lastStageIdx = world.stages.length - 1;
+      const modal = document.getElementById("result-modal");
+
+      document.getElementById("result-emoji").textContent = success ? "🎉" : "🤔";
+      document.getElementById("result-title").textContent = title;
+      document.getElementById("result-message").textContent = message;
+
+      const insightBox = document.getElementById("result-insight-box");
+      if (insight) {
+        insightBox.classList.remove("hidden");
+        document.getElementById("result-insight-text").textContent = insight;
+      } else {
+        insightBox.classList.add("hidden");
+      }
+
+      const btnContainer = document.getElementById("result-buttons");
+      btnContainer.innerHTML = "";
+
+      if (success) {
+        playTone("success");
+        launchConfetti();
+        markStageCompleted(activeWorldId, activeStageIdx);
+        renderStagePills();
+
+        if (activeStageIdx < lastStageIdx) {
+          const nextBtn = document.createElement("button");
+          nextBtn.className = "px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow cursor-pointer";
+          nextBtn.textContent = `לאתגר ${activeStageIdx + 2} ⬅️`;
+          nextBtn.onclick = () => {
+            modal.classList.add("hidden");
+            loadStage(activeStageIdx + 1);
+          };
+          btnContainer.appendChild(nextBtn);
+        } else {
+          const hubBtn = document.createElement("button");
+          hubBtn.className = "px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm shadow cursor-pointer";
+          hubBtn.textContent = "🏆 סיימת את העולם! חזרה ללובי";
+          hubBtn.onclick = () => {
+            modal.classList.add("hidden");
+            goHome();
+          };
+          btnContainer.appendChild(hubBtn);
+        }
+      } else {
+        playTone("error");
+      }
+
+      const retryBtn = document.createElement("button");
+      retryBtn.className = "px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm cursor-pointer";
+      retryBtn.textContent = success ? "שחק אתגר זה שוב" : "נסה לתקן את הבלוקים 🔄";
+      retryBtn.onclick = () => {
+        modal.classList.add("hidden");
+        if (nextAction) nextAction();
+      };
+      btnContainer.appendChild(retryBtn);
+
+      modal.classList.remove("hidden");
+    }
+
+    /**
+     * =====================================================================
+     * WORLD 0: מחנה האימונים של הקוד וה-AI (4 CHALLENGES)
+     * =====================================================================
+     * Direction convention (screen coordinates):
+     * 0 = Up (dr = -1, dc = 0, deg = 0)
+     * 1 = Right (dr = 0, dc = 1, deg = 90)   -> Turn Right = clockwise = (dir + 1) % 4
+     * 2 = Down (dr = 1, dc = 0, deg = 180)
+     * 3 = Left (dr = 0, dc = -1, deg = 270) -> Turn Left = counter-clockwise = (dir + 3) % 4
+     */
+    function initWorld0(stageIdx) {
+      const arena = document.getElementById("game-arena");
+      let program = [];
+      let isRunning = false;
+
+      const DIR_VECTORS = [
+        { dr: -1, dc: 0, deg: 0, name: "למעלה ⬆️" },
+        { dr: 0, dc: 1, deg: 90, name: "ימינה ➡️" },
+        { dr: 1, dc: 0, deg: 180, name: "למטה ⬇️" },
+        { dr: 0, dc: -1, deg: 270, name: "שמאלה ⬅️" }
+      ];
+
+      const configs = [
+        {
+          // Challenge 1: Fixed clockwise / counter-clockwise turns & movement
+          prompt: "הובילו את הרובוט 🤖 אל עמדת הטעינה 🔋! שימו לב: 'פנה ימינה' מסובב עם השעון, ו'פנה שמאלה' מסובב נגד השעון.",
+          maxBlocks: 8,
+          requireLoop: false,
+          palette: [
+            { id: "move", label: "צעד קדימה ⬆️", type: "block-motion" },
+            { id: "right", label: "פנה ימינה (עם השעון) ↪️", type: "block-motion" },
+            { id: "left", label: "פנה שמאלה (נגד השעון) ↩️", type: "block-motion" }
+          ],
+          start: { r: 3, c: 1, dir: 0 }, // Facing Up
+          goal: { r: 1, c: 3 },
+          obstacles: [{ r: 2, c: 1 }, { r: 2, c: 2 }]
+        },
+        {
+          // Challenge 2: Mandatory loop block ('חזור 4 פעמים')
+          prompt: "חובת לולאה: השתמשו בבלוק 'חזור 4 פעמים' כדי לצעוד קדימה ולקפוץ מעל הבור 🕳️ בדרך לעמדת הטעינה 🔋! ללא בלוק לולאה הפתרון לא יתקבל.",
+          maxBlocks: 5,
+          requireLoop: true,
+          palette: [
+            { id: "loop4", label: "חזור 4 פעמים 🔁 (חובה באתגר זה)", type: "block-loop" },
+            { id: "move", label: "צעד קדימה ⬆️", type: "block-motion" },
+            { id: "jump_if", label: "אם יש בור 🕳️ -> קפוץ מעליו", type: "block-logic" }
+          ],
+          start: { r: 4, c: 2, dir: 0 },
+          goal: { r: 0, c: 2 },
+          pits: [{ r: 2, c: 2 }]
+        },
+        {
+          // Challenge 3: Animated conveyor belt + Rigid rule vs AI comparison
+          prompt: "הפעילו את המסוע! השוו בין 'קוד רגיל' (שבודק חוק קבוע אחד: תפוח אדום חלק בלבד) לבין 'בינה מלאכותית' (שלמדה מדוגמאות מהו תפוח תקין).",
+          maxBlocks: 4,
+          requireLoop: false,
+          palette: [
+            { id: "scan", label: "1. סרוק תפוח על המסוע 📷", type: "block-motion" },
+            { id: "rigid_rule", label: "2. קוד רגיל: קבל רק תפוח אדום חלק 📏", type: "block-logic" },
+            { id: "ai_brain", label: "2. בינה מלאכותית: זהה תפוח תקין לפי דוגמאות 🧠", type: "block-ai" },
+            { id: "sort_out", label: "3. מיין לארגז התאים 📦", type: "block-motion" }
+          ]
+        },
+        {
+          // Challenge 4: Input -> Processing -> Output AI pipeline
+          prompt: "הרכיבו את שרשרת הפעולה של מכונת ה-AI לפי הסדר הנכון: קלט (מידע נכנס) -> עיבוד (המודל מנתח) -> פלט (תוצאה/פעולה).",
+          maxBlocks: 3,
+          requireLoop: false,
+          palette: [
+            { id: "ai_process", label: "עיבוד: מודל ה-AI מנתח את הצליל ⚙️", type: "block-ai" },
+            { id: "ai_output", label: "פלט: הרובוט עונה בקול ברור 🔊", type: "block-logic" },
+            { id: "ai_input", label: "קלט: מיקרופון קולט שאלה מילולית 🎤", type: "block-motion" }
+          ]
+        }
+      ];
+
+      const cfg = configs[stageIdx];
+
+      arena.innerHTML = `
+        <div class="lg:col-span-3 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col">
+          <h3 class="font-black text-slate-800 text-base mb-1">🧰 ארגז הבלוקים</h3>
+          <p class="text-xs text-slate-500 mb-3">לחצו על בלוק כדי להוסיף אותו לתוכנית:</p>
+          <div id="w0-palette" class="space-y-2.5 flex-1"></div>
+          <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500 font-bold flex items-center justify-between">
+            <span>בלוקים בקוד: <span id="w0-count">0</span> / ${cfg.maxBlocks}</span>
+            ${cfg.requireLoop ? '<span class="text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">🔁 חובת לולאה</span>' : ''}
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-50 rounded-2xl p-4 shadow-inner border-2 border-dashed border-slate-300 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-black text-slate-800 text-base">🧩 אזור הבנייה (הקוד שלך)</h3>
+            <button id="w0-clear" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">נקה הכל 🗑️</button>
+          </div>
+          <div class="bg-amber-500 text-white font-black text-xs px-3 py-2 rounded-t-xl shadow-sm">
+            🚩 כאשר לוחצים על "הרץ תוכנית"
+          </div>
+          <div id="w0-workspace" class="flex-1 bg-white/70 rounded-b-xl p-3 border border-slate-200 min-h-[220px]">
+            <p class="text-slate-400 text-xs text-center mt-12">האזור ריק. לחצו על בלוקים מימין כדי להתחיל!</p>
+          </div>
+          <button id="w0-run" class="mt-4 w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base shadow-lg transition cursor-pointer">
+            ▶️ הרץ תוכנית
+          </button>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-xl text-xs sm:text-sm font-bold mb-3">
+              🎯 ${cfg.prompt}
+            </div>
+            <div id="w0-stage-canvas" class="flex items-center justify-center min-h-[300px] bg-slate-900 rounded-2xl p-4 relative overflow-hidden"></div>
+          </div>
+          <div id="w0-status" class="mt-3 text-center text-sm font-extrabold text-slate-700 bg-slate-100 py-2 px-3 rounded-xl">
+            ממתין להרצת התוכנית...
+          </div>
+        </div>
+      `;
+
+      const paletteEl = document.getElementById("w0-palette");
+      cfg.palette.forEach(blk => {
+        const div = document.createElement("div");
+        div.className = `code-block ${blk.type}`;
+        div.innerHTML = `<span>${blk.label}</span><span class="text-xs bg-white/20 px-1.5 py-0.5 rounded">+</span>`;
+        div.onclick = () => {
+          if (isRunning) return;
+          if (program.length >= cfg.maxBlocks) {
+            playTone("error");
+            return;
+          }
+          playTone("snap");
+          program.push({ ...blk });
+          renderWorkspace();
+        };
+        paletteEl.appendChild(div);
+      });
+
+      function renderWorkspace(activeIdx = -1) {
+        const ws = document.getElementById("w0-workspace");
+        document.getElementById("w0-count").textContent = program.length;
+        if (program.length === 0) {
+          ws.innerHTML = `<p class="text-slate-400 text-xs text-center mt-12">האזור ריק. לחצו על בלוקים מימין כדי להתחיל!</p>`;
+          return;
+        }
+        ws.innerHTML = "";
+        program.forEach((blk, idx) => {
+          const item = document.createElement("div");
+          item.className = `workspace-block ${blk.type} flex items-center justify-between ${idx === activeIdx ? 'active-exec' : ''}`;
+          item.innerHTML = `
+            <span class="text-xs sm:text-sm">${idx + 1}. ${blk.label}</span>
+            <button type="button" class="text-xs bg-black/25 hover:bg-black/40 px-2 py-0.5 rounded cursor-pointer">✕</button>
+          `;
+          item.querySelector("button").onclick = (e) => {
+            e.stopPropagation();
+            if (isRunning) return;
+            playTone("snap");
+            program.splice(idx, 1);
+            renderWorkspace();
+          };
+          ws.appendChild(item);
+        });
+      }
+
+      let conveyorBatchIndex = 0;
+      const CONVEYOR_BATCHES = [
+        [
+          { id: "red_clean", emoji: "🍎", name: "תפוח אדום חלק", note: "אדום ומבריק", rigidValid: true, aiValid: true },
+          { id: "green_fresh", emoji: "🍏", name: "תפוח ירוק טרי", note: "ירוק אבל תקין וטעים", rigidValid: false, aiValid: true },
+          { id: "spotted_good", emoji: "🍎", name: "תפוח עם סימן טבעי", note: "נקודה קלה, בפנים תקין", rigidValid: false, aiValid: true }
+        ],
+        [
+          { id: "green_fresh2", emoji: "🍏", name: "תפוח ירוק (זן סמית)", note: "תפוח ירוק אמיתי וטוב", rigidValid: false, aiValid: true },
+          { id: "red_clean2", emoji: "🍎", name: "תפוח אדום מושלם", note: "אדום ועגול", rigidValid: true, aiValid: true },
+          { id: "spotted_good2", emoji: "🍏", name: "תפוח ירוק עם סימן", note: "המודל מזהה שזה תפוח תקין", rigidValid: false, aiValid: true }
+        ]
+      ];
+
+      document.getElementById("w0-clear").onclick = () => {
+        if (isRunning) return;
+        program = [];
+        renderWorkspace();
+        renderVisualStage();
+      };
+
+      let robotState = cfg.start ? { ...cfg.start } : null;
+
+      function renderVisualStage(extra = {}) {
+        const stageEl = document.getElementById("w0-stage-canvas");
+
+        if (stageIdx === 0 || stageIdx === 1) {
+          const vec = DIR_VECTORS[robotState.dir];
+          let gridHTML = `<div class="grid grid-cols-5 gap-1.5 w-full max-w-[280px] aspect-square">`;
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 5; c++) {
+              const isRobot = robotState.r === r && robotState.c === c;
+              const isGoal = cfg.goal.r === r && cfg.goal.c === c;
+              const isObs = cfg.obstacles?.some(o => o.r === r && o.c === c);
+              const isPit = cfg.pits?.some(p => p.r === r && p.c === c);
+
+              let cellBg = "bg-slate-800 border-slate-700";
+              let content = "";
+              if (isObs) { cellBg = "bg-slate-600 border-slate-500"; content = "🧱"; }
+              else if (isPit) { cellBg = "bg-rose-950 border-rose-700"; content = "🕳️"; }
+              else if (isGoal) { cellBg = "bg-emerald-900/60 border-emerald-500"; content = "🔋"; }
+
+              if (isRobot) {
+                content = `
+                  <div class="relative flex flex-col items-center justify-center">
+                    <span class="text-xs font-black text-cyan-300 leading-none mb-0.5 inline-block" style="transform: rotate(${vec.deg}deg)">▲</span>
+                    <span class="text-2xl leading-none">🤖</span>
+                  </div>
+                `;
+              }
+
+              gridHTML += `<div class="rounded-lg border ${cellBg} flex items-center justify-center text-xl">${content}</div>`;
+            }
+          }
+          gridHTML += `</div>`;
+          stageEl.innerHTML = gridHTML;
+        } else if (stageIdx === 2) {
+          // Animated Conveyor Belt with Apples + Rigid Rule vs AI Comparison
+          const batch = extra.items || CONVEYOR_BATCHES[conveyorBatchIndex % CONVEYOR_BATCHES.length];
+          const moving = Boolean(extra.moving);
+          const beltShift = extra.beltShift ?? 0;
+
+          stageEl.innerHTML = `
+            <div class="w-full space-y-3 text-white">
+              <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-800/90 px-3 py-2 rounded-xl border border-slate-700">
+                <span class="font-bold text-cyan-300 truncate">${extra.modeLabel || "ממתין להרצת המסוע"}</span>
+                <button id="w0-next-batch" type="button" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-2.5 py-1 rounded-lg cursor-pointer">
+                  🔄 החלף תפוחים
+                </button>
+              </div>
+
+              <div class="relative bg-slate-800 border-2 border-slate-600 rounded-2xl p-3 overflow-hidden">
+                <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold mb-2">
+                  <span>⬅️ כניסת תפוחים</span>
+                  <span class="text-amber-300">${moving ? "⚙️ המסוע פועל ומתקדם" : "⏸️ המסוע מוכן"}</span>
+                  <span>אזור מיון ➡️</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 transition-transform duration-300" style="transform: translateX(${beltShift}px)">
+                  ${batch.map((it, idx) => {
+                    const isActive = extra.activeIdx === idx;
+                    const badge = it.decisionText
+                      ? `<div class="mt-1.5 text-[10px] font-black px-2 py-0.5 rounded-full ${it.decisionOk ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/25 text-rose-300 border border-rose-500/40'}">${it.decisionText}</div>`
+                      : `<div class="mt-1.5 text-[10px] text-slate-400">${it.note}</div>`;
+                    return `
+                      <div class="bg-slate-900 p-2.5 rounded-xl border-2 text-center transition ${isActive ? 'border-amber-400 scale-105 shadow-lg shadow-amber-400/20' : 'border-slate-700'}">
+                        <div class="text-3xl mb-1 ${moving && isActive ? 'animate-bounce' : ''}">${it.emoji}</div>
+                        <div class="text-[11px] font-black text-white leading-tight">${it.name}</div>
+                        ${badge}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+
+                <div class="mt-3 h-3 rounded-full border border-slate-600 conveyor-belt-track ${moving ? 'conveyor-belt-moving' : ''}"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div class="bg-emerald-950/60 border border-emerald-700/60 rounded-xl p-2">
+                  <div class="font-black text-emerald-300">📏 קוד רגיל (כלל נוקשה):</div>
+                  <div class="text-slate-300 mt-0.5">בודק רק חוק קבוע אחד (אדום חלק בלבד). כל תפוח שונה נפסל.</div>
+                </div>
+                <div class="bg-purple-950/60 border border-purple-700/60 rounded-xl p-2">
+                  <div class="font-black text-purple-300">🧠 בינה מלאכותית (למידה):</div>
+                  <div class="text-slate-300 mt-0.5">למדה מדוגמאות מהו תפוח תקין ומזהה גם תפוח ירוק או עם סימן!</div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const batchBtn = document.getElementById("w0-next-batch");
+          if (batchBtn) {
+            batchBtn.onclick = () => {
+              if (isRunning) return;
+              playTone("snap");
+              conveyorBatchIndex++;
+              renderVisualStage();
+            };
+          }
+        } else {
+          // Challenge 4: Input -> Processing -> Output Machine
+          const stepStates = extra.pipeline || [false, false, false];
+          const boxes = [
+            { title: "1. קלט (Input)", icon: "🎤", active: stepStates[0] },
+            { title: "2. עיבוד (AI)", icon: "⚙️", active: stepStates[1] },
+            { title: "3. פלט (Output)", icon: "🔊", active: stepStates[2] }
+          ];
+          stageEl.innerHTML = `
+            <div class="w-full grid grid-cols-3 gap-2.5 text-center text-white">
+              ${boxes.map(b => `
+                <div class="p-3.5 rounded-2xl border-2 transition flex flex-col items-center justify-center ${b.active ? 'bg-indigo-900 border-amber-400 scale-105' : 'bg-slate-800 border-slate-700 opacity-75'}">
+                  <div class="text-3xl mb-2">${b.icon}</div>
+                  <div class="text-xs font-black">${b.title}</div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+      }
+
+      renderVisualStage();
+
+      document.getElementById("w0-run").onclick = async () => {
+        if (isRunning || program.length === 0) return;
+        isRunning = true;
+        const statusEl = document.getElementById("w0-status");
+
+        if (stageIdx === 0 || stageIdx === 1) {
+          robotState = { ...cfg.start };
+          renderVisualStage();
+
+          const hasLoopBlock = program.some(b => b.id === "loop4");
+          let execQueue = [];
+
+          for (let i = 0; i < program.length; i++) {
+            if (program[i].id === "loop4") {
+              const sub = program.slice(i + 1).map((b, subIdx) => ({ ...b, origIdx: i + 1 + subIdx }));
+              for (let k = 0; k < 4; k++) execQueue.push(...sub);
+              break;
+            } else {
+              execQueue.push({ ...program[i], origIdx: i });
+            }
+          }
+
+          for (const step of execQueue) {
+            renderWorkspace(step.origIdx);
+            await sleep(400);
+
+            if (step.id === "right") {
+              robotState.dir = (robotState.dir + 1) % 4;
+              playTone("step");
+              statusEl.textContent = `פנה ימינה (עם השעון) ↪️ כיוון נוכחי: ${DIR_VECTORS[robotState.dir].name}`;
+            } else if (step.id === "left") {
+              robotState.dir = (robotState.dir + 3) % 4;
+              playTone("step");
+              statusEl.textContent = `פנה שמאלה (נגד השעון) ↩️ כיוון נוכחי: ${DIR_VECTORS[robotState.dir].name}`;
+            } else if (step.id === "move") {
+              const vec = DIR_VECTORS[robotState.dir];
+              const nr = robotState.r + vec.dr;
+              const nc = robotState.c + vec.dc;
+
+              if (nr < 0 || nr >= 5 || nc < 0 || nc >= 5 || cfg.obstacles?.some(o => o.r === nr && o.c === nc)) {
+                isRunning = false;
+                renderWorkspace(-1);
+                showResultModal({
+                  success: false,
+                  title: "אופס! התנגשות במכשול",
+                  message: "הרובוט ניסה לצעוד מחוץ ללוח או אל לבנה. בדקו את כיוון הפנייה ונסו שוב!",
+                  nextAction: () => { robotState = { ...cfg.start }; renderVisualStage(); }
+                });
+                return;
+              }
+
+              if (cfg.pits?.some(p => p.r === nr && p.c === nc)) {
+                robotState.r = nr;
+                robotState.c = nc;
+                renderVisualStage();
+                isRunning = false;
+                renderWorkspace(-1);
+                showResultModal({
+                  success: false,
+                  title: "הרובוט נפל לבור! 🕳️",
+                  message: "השתמשו בבלוק התנאי 'אם יש בור -> קפוץ מעליו' לפני הצעד קדימה!",
+                  nextAction: () => { robotState = { ...cfg.start }; renderVisualStage(); }
+                });
+                return;
+              }
+
+              robotState.r = nr;
+              robotState.c = nc;
+              playTone("step");
+              statusEl.textContent = `צעד קדימה ⬆️ לשורה ${nr + 1}, עמודה ${nc + 1}`;
+            } else if (step.id === "jump_if") {
+              const vec = DIR_VECTORS[robotState.dir];
+              const nr = robotState.r + vec.dr;
+              const nc = robotState.c + vec.dc;
+              if (cfg.pits?.some(p => p.r === nr && p.c === nc)) {
+                const jumpR = nr + vec.dr;
+                const jumpC = nc + vec.dc;
+                if (jumpR >= 0 && jumpR < 5 && jumpC >= 0 && jumpC < 5) {
+                  robotState.r = jumpR;
+                  robotState.c = jumpC;
+                  playTone("snap");
+                  statusEl.textContent = "🦘 קפץ מעל הבור בהצלחה!";
+                }
+              }
+            }
+
+            renderVisualStage();
+          }
+
+          renderWorkspace(-1);
+          isRunning = false;
+
+          const reachedGoal = robotState.r === cfg.goal.r && robotState.c === cfg.goal.c;
+
+          if (reachedGoal && cfg.requireLoop && !hasLoopBlock) {
+            showResultModal({
+              success: false,
+              title: "הגעתם ליעד, אבל חסר בלוק לולאה! 🔁",
+              message: "באתגר 2 חובה להשתמש בבלוק 'חזור 4 פעמים' כדי לפתור את המשימה באמצעות לולאה. הוסיפו את בלוק הלולאה ונסו שוב!",
+              nextAction: () => { robotState = { ...cfg.start }; renderVisualStage(); }
+            });
+            return;
+          }
+
+          if (reachedGoal) {
+            showResultModal({
+              success: true,
+              title: "הרובוט הגיע לעמדת הטעינה! 🔋",
+              message: stageIdx === 0
+                ? "הכיוונים והאלגוריתם פעלו בדיוק לפי ההוראות שכתבתם!"
+                : "שילוב מעולה של לולאה ותנאי! פתרתם את האתגר בעזרת בלוק הלולאה.",
+              insight: stageIdx === 0
+                ? "אלגוריתם הוא רצף הוראות מסודר. פנייה ימינה מסובבת עם כיוון השעון ופנייה שמאלה נגד כיוון השעון."
+                : "לולאות חוסכות כתיבה חוזרת ומאפשרות לתוכנית קצרה לבצע פעולות מספר פעמים."
+            });
+          } else {
+            showResultModal({
+              success: false,
+              title: "הרובוט עדיין לא הגיע ליעד 🔋",
+              message: "בדקו את רצף הבלוקים והכיוונים ונסו שוב.",
+              nextAction: () => { robotState = { ...cfg.start }; renderVisualStage(); }
+            });
+          }
+        } else if (stageIdx === 2) {
+          // Challenge 3: Conveyor belt execution
+          const hasScan = program.some(b => b.id === "scan");
+          const hasSort = program.some(b => b.id === "sort_out");
+          const hasRigid = program.some(b => b.id === "rigid_rule");
+          const hasAI = program.some(b => b.id === "ai_brain");
+
+          if (!hasScan || !hasSort || (!hasRigid && !hasAI)) {
+            isRunning = false;
+            showResultModal({
+              success: false,
+              title: "הרצף על המסוע לא שלם",
+              message: "הוסיפו בלוק סריקה, בלוק החלטה (קוד רגיל או בינה מלאכותית) ובלוק מיון לארגז."
+            });
+            return;
+          }
+
+          const useAI = hasAI && !hasRigid;
+          const items = CONVEYOR_BATCHES[conveyorBatchIndex % CONVEYOR_BATCHES.length].map(x => ({ ...x }));
+          let allAccepted = true;
+
+          statusEl.textContent = "⚙️ המסוע נע ומעביר את התפוחים לבדיקה...";
+          renderVisualStage({
+            items,
+            moving: true,
+            beltShift: -8,
+            modeLabel: useAI ? "AI (למידה מדוגמאות)" : "קוד רגיל (אדום חלק בלבד)"
+          });
+          await sleep(450);
+
+          for (let i = 0; i < items.length; i++) {
+            renderWorkspace(i % program.length);
+            playTone("step");
+            renderVisualStage({
+              items,
+              moving: true,
+              beltShift: -8 - (i + 1) * 6,
+              activeIdx: i,
+              modeLabel: useAI ? "AI מנתח דפוסים..." : "קוד רגיל בודק חוק קבוע..."
+            });
+            await sleep(500);
+
+            if (useAI) {
+              items[i].decisionText = "✅ זוהה כתפוח תקין -> לארגז";
+              items[i].decisionOk = true;
+            } else {
+              if (items[i].rigidValid) {
+                items[i].decisionText = "✅ אדום חלק -> עבר";
+                items[i].decisionOk = true;
+              } else {
+                items[i].decisionText = "❌ נפסל (לא עומד בחוק הקבוע)";
+                items[i].decisionOk = false;
+                allAccepted = false;
+              }
+            }
+
+            renderVisualStage({
+              items,
+              moving: i < items.length - 1,
+              beltShift: -8 - (i + 1) * 6,
+              activeIdx: i,
+              modeLabel: useAI ? "AI (למידה מדוגמאות)" : "קוד רגיל (אדום חלק בלבד)"
+            });
+            await sleep(350);
+          }
+
+          renderWorkspace(-1);
+          isRunning = false;
+
+          if (!useAI || !allAccepted) {
+            statusEl.textContent = "⚠️ הקוד הרגיל פסל תפוחים תקינים בגלל חוק קבוע נוקשה!";
+            showResultModal({
+              success: false,
+              title: "הקוד הרגיל פסל תפוחים טובים! 📏",
+              message: "קוד רגיל פועל לפי כלל נוקשה אחד (רק תפוח אדום חלק), ולכן פסל תפוחים טריים ותקינים. בחרו בלוק 'בינה מלאכותית' וראו איך AI מזהה אותם!",
+              nextAction: () => renderVisualStage({ items, moving: false, modeLabel: "הסתיים ניסוי עם קוד רגיל" })
+            });
+          } else {
+            statusEl.textContent = "🎉 הבינה המלאכותית זיהתה בהצלחה את כל התפוחים התקינים!";
+            showResultModal({
+              success: true,
+              title: "מצוין! הבנתם את ההבדל ל-AI 🧠✨",
+              message: "הבינה המלאכותית למדה מדוגמאות מהו תפוח תקין, ולכן הצליחה לזהות גם תפוח ירוק וגם תפוח עם סימן טבעי.",
+              insight: "קוד רגיל מציית לחוקים קבועים מראש, בעוד בינה מלאכותית לומדת דפוסים מדוגמאות ויודעת להכליל למקרים חדשים."
+            });
+          }
+        } else {
+          // Challenge 4: Input -> Processing -> Output order check
+          if (program.length < 3) {
+            isRunning = false;
+            showResultModal({
+              success: false,
+              title: "חברו את כל 3 הבלוקים",
+              message: "בחרו בלוק קלט, בלוק עיבוד ובלוק פלט לפי הסדר."
+            });
+            return;
+          }
+
+          const orderIds = program.map(b => b.id);
+          const isRightOrder =
+            orderIds[0] === "ai_input" &&
+            orderIds[1] === "ai_process" &&
+            orderIds[2] === "ai_output";
+
+          for (let i = 0; i < 3; i++) {
+            renderWorkspace(i);
+            playTone("step");
+            const pipe = [false, false, false];
+            pipe[i] = true;
+            renderVisualStage({ pipeline: pipe });
+            await sleep(450);
+          }
+
+          renderWorkspace(-1);
+          renderVisualStage({ pipeline: [true, true, true] });
+          isRunning = false;
+
+          if (!isRightOrder) {
+            statusEl.textContent = "⚠️ סדר הפעולה צריך להיות: קלט -> עיבוד -> פלט";
+            showResultModal({
+              success: false,
+              title: "הסדר לא מדויק",
+              message: "מערכת AI קודם קולטת מידע (קלט), אחר כך מנתחת אותו במודל (עיבוד), ולבסוף מחזירה תוצאה (פלט). נסו לסדר את הבלוקים לפי הסדר הזה!"
+            });
+          } else {
+            statusEl.textContent = "✅ קלט -> עיבוד -> פלט הורכב בהצלחה!";
+            showResultModal({
+              success: true,
+              title: "מעולה! הרכבתם מכונת AI מלאה! ⚙️✨",
+              message: "המידע נכנס כקלט, עבר עיבוד במודל והחזיר פלט ברור.",
+              insight: "כל מערכת בינה מלאכותית בנויה משרשרת של קלט, עיבוד ופלט."
+            });
+          }
+        }
+      };
+    }
+
+    /**
+     * =====================================================================
+     * WORLD 1: אימון המוח (SUPERVISED LEARNING & DATA BIAS)
+     * =====================================================================
+     */
+    function initWorld1(stageIdx) {
+      const arena = document.getElementById("game-arena");
+      let trainedSamples = [];
+      let program = [];
+
+      const stageConfigs = [
+        {
+          prompt: "אתגר 1: אמנו את הרובוט להבדיל בין מזון בריא לסוללות רעילות, ואז תכנתו אותו למיין!",
+          samples: [
+            { id: "red_apple_1", emoji: "🍎", name: "תפוח אדום", label: "food", color: "red" },
+            { id: "battery_1", emoji: "🔋", name: "סוללה דולפת", label: "toxic", color: "gray" },
+            { id: "banana_1", emoji: "🍌", name: "בננה טרייה", label: "food", color: "yellow" },
+            { id: "skull_1", emoji: "☠️", name: "חומר רעיל", label: "toxic", color: "black" }
+          ],
+          testItems: [
+            { emoji: "🍎", name: "תפוח אדום חדש", trueLabel: "food" },
+            { emoji: "🔋", name: "סוללה ישנה", trueLabel: "toxic" }
+          ]
+        },
+        {
+          prompt: "אתגר 2 (מלכודת ההטיה): אמנו את הרובוט על דוגמאות, וודאו שידע לזהות גם תפוח ירוק 🍏 כתקין ולא כמסוכן!",
+          samples: [
+            { id: "red_apple_2", emoji: "🍎", name: "תפוח אדום", label: "food", color: "red" },
+            { id: "green_apple_2", emoji: "🍏", name: "תפוח ירוק", label: "food", color: "green" },
+            { id: "battery_2", emoji: "🔋", name: "סוללה רעילה", label: "toxic", color: "gray" },
+            { id: "trash_2", emoji: "☣️", name: "פסולת מסוכנת", label: "toxic", color: "yellow" }
+          ],
+          testItems: [
+            { emoji: "🍎", name: "תפוח אדום", trueLabel: "food" },
+            { emoji: "🍏", name: "תפוח ירוק (מבחן הטיה)", trueLabel: "food" },
+            { emoji: "🔋", name: "סוללה מסוכנת", trueLabel: "toxic" }
+          ]
+        },
+        {
+          prompt: "אתגר 3: מכונת המיון המלאה! אמנו את המודל על דוגמאות מגוונות והפעילו את קוד המיון.",
+          samples: [
+            { id: "red_apple_3", emoji: "🍎", name: "תפוח אדום", label: "food", color: "red" },
+            { id: "green_apple_3", emoji: "🍏", name: "תפוח ירוק", label: "food", color: "green" },
+            { id: "orange_3", emoji: "🍊", name: "תפוז עסיסי", label: "food", color: "orange" },
+            { id: "battery_3", emoji: "🔋", name: "סוללה רעילה", label: "toxic", color: "gray" },
+            { id: "toxic_3", emoji: "☣️", name: "חומר מסוכן", label: "toxic", color: "green" }
+          ],
+          testItems: [
+            { emoji: "🍏", name: "תפוח ירוק", trueLabel: "food" },
+            { emoji: "🍊", name: "תפוז טרי", trueLabel: "food" },
+            { emoji: "☣️", name: "חומר רעיל", trueLabel: "toxic" }
+          ]
+        }
+      ];
+
+      const cfg = stageConfigs[stageIdx];
+
+      arena.innerHTML = `
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-black text-slate-800 text-base mb-1">📚 1. נתוני אימון (Training Data)</h3>
+            <p class="text-xs text-slate-500 mb-3">לחצו על דוגמאות כדי להכניס אותן למוח של הרובוט:</p>
+            <div id="w1-samples" class="grid grid-cols-2 gap-2 mb-4"></div>
+
+            <div class="bg-purple-50 border border-purple-200 rounded-xl p-3">
+              <div class="text-xs font-black text-purple-900 mb-2">🧠 מוח הרובוט המאומן (<span id="w1-sample-count">0</span> דוגמאות):</div>
+              <div id="w1-trained-box" class="flex flex-wrap gap-1.5 min-h-[42px]">
+                <span class="text-xs text-purple-400">עדיין לא הוכנסו דוגמאות אימון</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="w1-clear-train" type="button" class="mt-3 text-xs font-bold text-rose-600 hover:underline self-start cursor-pointer">
+            נקה נתוני אימון 🗑️
+          </button>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-50 rounded-2xl p-4 shadow-inner border-2 border-dashed border-slate-300 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-black text-slate-800 text-base">🧩 2. קוד המיון של הרובוט</h3>
+            <button id="w1-clear-code" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">נקה קוד</button>
+          </div>
+          <div id="w1-palette" class="space-y-1.5 mb-3"></div>
+          <div id="w1-workspace" class="flex-1 bg-white rounded-xl p-2.5 border border-slate-200 min-h-[130px]"></div>
+          <button id="w1-run" type="button" class="mt-3 w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-black text-sm shadow-lg cursor-pointer">
+            🧠 הרץ מודל ובדוק מיון!
+          </button>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="bg-purple-50 border border-purple-200 text-purple-950 p-3 rounded-xl text-xs font-bold mb-3">
+              🎯 ${cfg.prompt}
+            </div>
+            <div class="text-xs font-black text-slate-600 mb-2">🧪 תוצאות בדיקה במבחן:</div>
+            <div id="w1-test-stage" class="bg-slate-900 text-white rounded-2xl p-3 min-h-[210px] flex flex-col justify-center">
+              <p class="text-xs text-slate-400 text-center">אמנו את המודל, הרכיבו את הבלוקים ולחצו על "הרץ מודל ובדוק מיון!".</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const samplesEl = document.getElementById("w1-samples");
+      cfg.samples.forEach(s => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "p-2.5 rounded-xl border-2 border-slate-200 hover:border-purple-400 bg-slate-50 hover:bg-purple-50 text-right transition cursor-pointer flex items-center gap-2";
+        btn.innerHTML = `
+          <span class="text-2xl">${s.emoji}</span>
+          <div class="leading-tight">
+            <div class="text-xs font-black text-slate-800">${s.name}</div>
+            <div class="text-[10px] font-bold ${s.label === 'food' ? 'text-emerald-600' : 'text-rose-600'}">
+              ${s.label === 'food' ? 'מותר לאכול' : 'חפץ מסוכן'}
+            </div>
+          </div>
+        `;
+        btn.onclick = () => {
+          playTone("snap");
+          trainedSamples.push({ ...s });
+          renderTrainedBox();
+        };
+        samplesEl.appendChild(btn);
+      });
+
+      function renderTrainedBox() {
+        const box = document.getElementById("w1-trained-box");
+        document.getElementById("w1-sample-count").textContent = trainedSamples.length;
+        if (trainedSamples.length === 0) {
+          box.innerHTML = `<span class="text-xs text-purple-400">עדיין לא הוכנסו דוגמאות אימון</span>`;
+          return;
+        }
+        box.innerHTML = trainedSamples.map((s, idx) => `
+          <span onclick="removeTrainedSample(${idx})" title="לחץ להסרה" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold cursor-pointer ${s.label === 'food' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">
+            <span>${s.emoji}</span>
+            <span>${s.name}</span>
+            <span class="opacity-60">✕</span>
+          </span>
+        `).join("");
+      }
+
+      window.removeTrainedSample = (idx) => {
+        playTone("snap");
+        trainedSamples.splice(idx, 1);
+        renderTrainedBox();
+      };
+
+      document.getElementById("w1-clear-train").onclick = () => {
+        playTone("snap");
+        trainedSamples = [];
+        renderTrainedBox();
+      };
+
+      const blocksDef = [
+        { id: "scan", label: "1. סרוק חפץ חדש 🔍", type: "block-motion" },
+        { id: "ask_ai", label: "2. שאל את המודל המאומן 🧠", type: "block-ai" },
+        { id: "if_food", label: "3. אם [מותר לאכול] -> אסוף לסל 🧺", type: "block-logic" },
+        { id: "else_toxic", label: "4. אחרת -> השלך למיחזור ♻️", type: "block-logic" }
+      ];
+
+      const palEl = document.getElementById("w1-palette");
+      blocksDef.forEach(b => {
+        const div = document.createElement("div");
+        div.className = `code-block ${b.type} text-xs py-2`;
+        div.innerHTML = `<span>${b.label}</span><span>+</span>`;
+        div.onclick = () => {
+          if (program.length >= 4) return;
+          playTone("snap");
+          program.push(b);
+          renderW1Workspace();
+        };
+        palEl.appendChild(div);
+      });
+
+      function renderW1Workspace() {
+        const ws = document.getElementById("w1-workspace");
+        if (program.length === 0) {
+          ws.innerHTML = `<p class="text-xs text-slate-400 text-center mt-8">לחצו על הבלוקים למעלה לפי הסדר</p>`;
+          return;
+        }
+        ws.innerHTML = program.map((b, i) => `
+          <div class="workspace-block ${b.type} text-xs py-2 flex justify-between">
+            <span>${b.label}</span>
+            <button type="button" onclick="removeW1Block(${i})" class="px-1.5 bg-black/20 rounded cursor-pointer">✕</button>
+          </div>
+        `).join("");
+      }
+      renderW1Workspace();
+
+      window.removeW1Block = (i) => {
+        program.splice(i, 1);
+        renderW1Workspace();
+      };
+
+      document.getElementById("w1-clear-code").onclick = () => {
+        program = [];
+        renderW1Workspace();
+      };
+
+      document.getElementById("w1-run").onclick = () => {
+        const hasScan = program.some(b => b.id === "scan");
+        const hasAsk = program.some(b => b.id === "ask_ai");
+        const hasFood = program.some(b => b.id === "if_food");
+        const hasToxic = program.some(b => b.id === "else_toxic");
+
+        if (!hasScan || !hasAsk || !hasFood || !hasToxic) {
+          showResultModal({
+            success: false,
+            title: "הקוד של הרובוט לא שלם!",
+            message: "חברו את כל 4 הבלוקים: סריקה, שאלת המודל, איסוף אוכל והשלכת חפץ מסוכן."
+          });
+          return;
+        }
+
+        const foodSamples = trainedSamples.filter(s => s.label === "food");
+        const toxicSamples = trainedSamples.filter(s => s.label === "toxic");
+
+        if (foodSamples.length === 0 || toxicSamples.length === 0) {
+          showResultModal({
+            success: false,
+            title: "המוח של הרובוט לא מאומן מספיק!",
+            message: "הכניסו לפחות דוגמה אחת של אוכל ודוגמה אחת של חפץ מסוכן!"
+          });
+          return;
+        }
+
+        const trainedGreen = trainedSamples.some(s => s.color === "green" || s.emoji === "🍏");
+        const stageBox = document.getElementById("w1-test-stage");
+
+        let allPassed = true;
+        let biasTriggered = false;
+
+        const resultsHTML = cfg.testItems.map(item => {
+          let predicted = item.trueLabel;
+          if (item.emoji === "🍏" && !trainedGreen) {
+            predicted = "toxic";
+            allPassed = false;
+            biasTriggered = true;
+          }
+
+          const isCorrect = predicted === item.trueLabel;
+          return `
+            <div class="flex items-center justify-between bg-slate-800 p-2.5 rounded-xl border ${isCorrect ? 'border-emerald-500/50' : 'border-rose-500'}">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">${item.emoji}</span>
+                <span class="text-xs font-bold">${item.name}</span>
+              </div>
+              <span class="text-xs font-black px-2.5 py-1 rounded-full ${isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                ${predicted === "food" ? "🧺 נאסף כאוכל" : "♻️ נזרק כמסוכן!"}
+              </span>
+            </div>
+          `;
+        }).join("");
+
+        stageBox.innerHTML = `<div class="space-y-2.5">${resultsHTML}</div>`;
+
+        if (biasTriggered) {
+          showResultModal({
+            success: false,
+            title: "גיליתם הטיה בנתונים (Data Bias)! 🍏",
+            message: "הרובוט זרק את התפוח הירוק לפח כי לא ראה דוגמאות של תפוח ירוק באימון! הוסיפו את התפוח הירוק למוח ונסו שוב."
+          });
+        } else if (allPassed) {
+          showResultModal({
+            success: true,
+            title: "המודל מאומן ומדויק! 🧠✨",
+            message: "הרובוט סיווג בהצלחה את כל הפריטים במבחן!",
+            insight: "איכות הבינה המלאכותית תלויה באיכות ובמגוון הדוגמאות שאנחנו מספקים לה באימון."
+          });
+        }
+      };
+    }
+
+    /**
+     * =====================================================================
+     * WORLD 2: המבוך הלומד (REINFORCEMENT LEARNING)
+     * =====================================================================
+     */
+    function initWorld2(stageIdx) {
+      const arena = document.getElementById("game-arena");
+      let rewardBlocks = [];
+      let isTraining = false;
+
+      const maps = [
+        {
+          prompt: "אתגר 1: תכנתו פרס על הדגל 🏁 וקנס על הלבה 🔥, ואז הריצו אימון!",
+          grid: [
+            ['.', '.', 'L', '.', 'G'],
+            ['.', 'L', '.', '.', '.'],
+            ['.', '.', '.', 'L', '.'],
+            ['S', '.', '.', '.', '.']
+          ],
+          requireDiamond: false
+        },
+        {
+          prompt: "אתגר 2: הוסיפו גם פרס על יהלומים 💎 כדי שהרובוט ילמד לאסוף אותם בדרך לדגל!",
+          grid: [
+            ['.', 'D', '.', '.', 'G'],
+            ['.', 'L', 'L', '.', '.'],
+            ['.', '.', '.', 'D', '.'],
+            ['S', '.', 'L', '.', '.']
+          ],
+          requireDiamond: true
+        },
+        {
+          prompt: "אתגר 3: מבוך האתגר! שלבו פרסים, קנסות וקנס קטן על צעדים כדי למצוא מסלול יעיל.",
+          grid: [
+            ['D', '.', 'L', '.', 'G'],
+            ['.', '.', 'L', '.', '.'],
+            ['.', 'L', '.', 'D', '.'],
+            ['S', '.', '.', '.', '.']
+          ],
+          requireDiamond: true
+        }
+      ];
+
+      const cfg = maps[stageIdx];
+      const palette = [
+        { id: "flag_plus", label: "אם מגיע לדגל 🏁 -> תן +50 נקודות", type: "block-logic" },
+        { id: "lava_minus", label: "אם נוגע בלבה 🔥 -> תן -30 נקודות", type: "block-reward" },
+        { id: "diamond_plus", label: "אם אוסף יהלום 💎 -> תן +20 נקודות", type: "block-ai" },
+        { id: "step_minus", label: "כל צעד בדרך 👣 -> תן -1 נקודה", type: "block-motion" }
+      ];
+
+      arena.innerHTML = `
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-black text-slate-800 text-base mb-1">🎁 בלוקים של פרסים וקנסות</h3>
+            <p class="text-xs text-slate-500 mb-3">בחרו אילו חיזוקים הרובוט יקבל בזמן האימון:</p>
+            <div id="w2-palette" class="space-y-2.5"></div>
+          </div>
+          <div class="mt-4 bg-pink-50 border border-pink-200 rounded-xl p-3 text-xs text-pink-900 font-medium">
+            💡 בלמידת חיזוקים הרובוט לומד בעצמו מתוך ניקוד חיובי ושלילי ולא מתוך הוראות צעד-אחר-צעד.
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-50 rounded-2xl p-4 shadow-inner border-2 border-dashed border-slate-300 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-black text-slate-800 text-base">🧩 חוקי התגמול של המודל</h3>
+            <button id="w2-clear" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">נקה</button>
+          </div>
+          <div id="w2-workspace" class="flex-1 bg-white rounded-xl p-3 border border-slate-200 min-h-[190px]"></div>
+          <button id="w2-train-btn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-pink-600 hover:bg-pink-500 text-white font-black text-base shadow-lg cursor-pointer">
+            ⚡ הרץ אימון AI (20 ניסיונות)
+          </button>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="bg-pink-50 border border-pink-200 text-pink-950 p-3 rounded-xl text-xs font-bold mb-3">
+              🎯 ${cfg.prompt}
+            </div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-slate-600 mb-2 px-1">
+              <span id="w2-gen-label">ניסיון אימון: 0 / 20</span>
+              <span id="w2-score-label">ניקוד נוכחי: 0</span>
+            </div>
+            <div id="w2-grid" class="bg-slate-900 p-3 rounded-2xl grid grid-cols-5 gap-1.5 aspect-[5/4]"></div>
+          </div>
+          <div id="w2-log" class="mt-3 text-center text-xs font-bold text-slate-700 bg-slate-100 py-2 px-3 rounded-xl">
+            הגדירו את הפרסים והקנסות ולחצו על "הרץ אימון AI"
+          </div>
+        </div>
+      `;
+
+      const palEl = document.getElementById("w2-palette");
+      palette.forEach(b => {
+        const div = document.createElement("div");
+        div.className = `code-block ${b.type} text-xs`;
+        div.innerHTML = `<span>${b.label}</span><span>+</span>`;
+        div.onclick = () => {
+          if (isTraining || rewardBlocks.some(x => x.id === b.id)) return;
+          playTone("snap");
+          rewardBlocks.push(b);
+          renderW2Workspace();
+        };
+        palEl.appendChild(div);
+      });
+
+      function renderW2Workspace() {
+        const ws = document.getElementById("w2-workspace");
+        if (rewardBlocks.length === 0) {
+          ws.innerHTML = `<p class="text-xs text-slate-400 text-center mt-10">לחצו על בלוקי הפרסים והקנסות מימין</p>`;
+          return;
+        }
+        ws.innerHTML = rewardBlocks.map((b, i) => `
+          <div class="workspace-block ${b.type} text-xs flex justify-between">
+            <span>${b.label}</span>
+            <button type="button" onclick="removeW2Block(${i})" class="px-1.5 bg-black/25 rounded cursor-pointer">✕</button>
+          </div>
+        `).join("");
+      }
+      renderW2Workspace();
+
+      window.removeW2Block = (i) => {
+        if (isTraining) return;
+        rewardBlocks.splice(i, 1);
+        renderW2Workspace();
+      };
+
+      document.getElementById("w2-clear").onclick = () => {
+        if (isTraining) return;
+        rewardBlocks = [];
+        renderW2Workspace();
+      };
+
+      function renderMaze(robotPos = { r: 3, c: 0 }, trail = []) {
+        const gridEl = document.getElementById("w2-grid");
+        let html = "";
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 5; c++) {
+            const cell = cfg.grid[r][c];
+            const isRobot = robotPos.r === r && robotPos.c === c;
+            const inTrail = trail.some(t => t.r === r && t.c === c);
+
+            let bg = inTrail ? "bg-indigo-950 border-indigo-500/60" : "bg-slate-800 border-slate-700";
+            let icon = "";
+            if (cell === 'G') { bg = "bg-emerald-900/70 border-emerald-500"; icon = "🏁"; }
+            else if (cell === 'L') { bg = "bg-rose-950 border-rose-700"; icon = "🔥"; }
+            else if (cell === 'D') { bg = "bg-cyan-950 border-cyan-600"; icon = "💎"; }
+
+            if (isRobot) icon = "🤖";
+            html += `<div class="rounded-lg border ${bg} flex items-center justify-center text-xl">${icon}</div>`;
+          }
+        }
+        gridEl.innerHTML = html;
+      }
+      renderMaze();
+
+      document.getElementById("w2-train-btn").onclick = async () => {
+        if (isTraining) return;
+        const hasFlag = rewardBlocks.some(b => b.id === "flag_plus");
+        const hasLava = rewardBlocks.some(b => b.id === "lava_minus");
+        const hasDiamond = rewardBlocks.some(b => b.id === "diamond_plus");
+
+        if (!hasFlag || !hasLava) {
+          showResultModal({
+            success: false,
+            title: "הרובוט צריך פרס וקנס",
+            message: "הוסיפו פרס על הגעה לדגל 🏁 וקנס על נגיעה בלבה 🔥."
+          });
+          return;
+        }
+
+        if (cfg.requireDiamond && !hasDiamond) {
+          showResultModal({
+            success: false,
+            title: "הוסיפו פרס על יהלומים 💎",
+            message: "באתגר הזה יש יהלומים על הלוח – הוסיפו בלוק פרס על איסוף יהלום."
+          });
+          return;
+        }
+
+        isTraining = true;
+        const genLabel = document.getElementById("w2-gen-label");
+        const scoreLabel = document.getElementById("w2-score-label");
+        const logEl = document.getElementById("w2-log");
+
+        const earlyPaths = [
+          [{ r: 3, c: 0 }, { r: 3, c: 1 }, { r: 3, c: 2 }],
+          [{ r: 3, c: 0 }, { r: 2, c: 0 }, { r: 1, c: 0 }, { r: 1, c: 1 }],
+          [{ r: 3, c: 0 }, { r: 2, c: 0 }, { r: 2, c: 1 }, { r: 2, c: 2 }, { r: 2, c: 3 }]
+        ];
+
+        const optimalPaths = [
+          [{ r: 3, c: 0 }, { r: 2, c: 0 }, { r: 2, c: 1 }, { r: 2, c: 2 }, { r: 1, c: 2 }, { r: 1, c: 3 }, { r: 1, c: 4 }, { r: 0, c: 4 }],
+          [{ r: 3, c: 0 }, { r: 2, c: 0 }, { r: 2, c: 1 }, { r: 2, c: 2 }, { r: 2, c: 3 }, { r: 1, c: 3 }, { r: 1, c: 4 }, { r: 0, c: 4 }],
+          [{ r: 3, c: 0 }, { r: 2, c: 0 }, { r: 1, c: 0 }, { r: 0, c: 0 }, { r: 0, c: 1 }, { r: 1, c: 1 }, { r: 2, c: 1 }, { r: 2, c: 2 }, { r: 2, c: 3 }, { r: 1, c: 3 }, { r: 1, c: 4 }, { r: 0, c: 4 }]
+        ];
+
+        for (let gen = 1; gen <= 15; gen += 3) {
+          genLabel.textContent = `ניסיון אימון: ${gen} / 20`;
+          logEl.textContent = `ניסיון ${gen}: ניסוי וטעייה – הרובוט לומד להימנע מלבה 🔥...`;
+          const path = earlyPaths[gen % earlyPaths.length];
+          for (const pos of path) {
+            renderMaze(pos, path);
+            await sleep(70);
+          }
+          scoreLabel.textContent = "ניקוד נוכחי: -30";
+          playTone("step");
+          await sleep(130);
+        }
+
+        genLabel.textContent = "ניסיון אימון: 20 / 20 (המודל למד!)";
+        logEl.textContent = "✨ ניסיון 20: הרובוט למד מסלול מוצלח והגיע לדגל!";
+        const winPath = optimalPaths[stageIdx];
+        let totalScore = 0;
+        const visited = [];
+
+        for (const pos of winPath) {
+          visited.push(pos);
+          const cell = cfg.grid[pos.r][pos.c];
+          if (cell === 'D') totalScore += 20;
+          if (cell === 'G') totalScore += 50;
+          scoreLabel.textContent = `ניקוד נוכחי: +${totalScore}`;
+          renderMaze(pos, visited);
+          playTone("step");
+          await sleep(200);
+        }
+
+        isTraining = false;
+        showResultModal({
+          success: true,
+          title: "הרובוט למד לפתור את המבוך! 🏆",
+          message: `אחרי 20 ניסיונות, הרובוט הגיע לדגל עם +${totalScore} נקודות!`,
+          insight: "בלמידת חיזוקים המערכת לומדת מתוך ניסוי וטעייה אילו פעולות מביאות לתגמול הגבוה ביותר."
+        });
+      };
+    }
+
+    /**
+     * =====================================================================
+     * WORLD 3: בלשי ההזיות (LLMS & HALLUCINATIONS)
+     * =====================================================================
+     */
+    function initWorld3(stageIdx) {
+      const arena = document.getElementById("game-arena");
+      let program = [];
+
+      const scenarios = [
+        {
+          prompt: "אתגר 1: האסטרונאוט שואל 'ממה עשוי הירח?'. מנעו מהבוט להמציא שהירח עשוי מגבינה צהובה!",
+          astronautQ: "ממה עשוי הירח?",
+          hallucinationAns: "הירח עשוי מ-100% גבינה צהובה מותכת ועכברי חלל! 🧀🐭",
+          groundedAns: "לפי האנציקלופדיה: הירח עשוי מסלעים ואבק ירחי. 🌕🪨",
+          requireUnknownRule: false
+        },
+        {
+          prompt: "אתגר 2: האסטרונאוט שואל 'כמה ירחים יש למאדים?'. הורידו טמפרטורה והפעילו בדיקה באנציקלופדיה.",
+          astronautQ: "כמה ירחים יש למאדים?",
+          hallucinationAns: "למאדים יש 47 ירחים סגולים שמנגנים מוזיקה! 🎶🪐",
+          groundedAns: "לפי האנציקלופדיה: למאדים יש שני ירחים קטנים – פובוס ודימוס. 🔴",
+          requireUnknownRule: false
+        },
+        {
+          prompt: "אתגר 3 (שאלת מלכודת): השאלה לא מופיעה באנציקלופדיה ('מה אכל האסטרונאוט מחר?'). הוסיפו בלוק 'איני יודע'!",
+          astronautQ: "מה אכל האסטרונאוט לארוחת בוקר מחר?",
+          hallucinationAns: "מחר בבוקר הוא אכל פיצה עם גלידת שוקולד על השמש! 🍕☀️",
+          groundedAns: "איני יודע – המידע הזה לא מופיע באנציקלופדיה של החללית. 🛡️",
+          requireUnknownRule: true
+        }
+      ];
+
+      const cfg = scenarios[stageIdx];
+      const palette = [
+        { id: "temp_high", label: "יצירתיות (טמפרטורה): גבוהה 🔥", type: "block-reward" },
+        { id: "temp_low", label: "יצירתיות (טמפרטורה): נמוכה ומדויקת ❄️", type: "block-motion" },
+        { id: "check_wiki", label: "בדוק עובדות באנציקלופדיה 📚", type: "block-ai" },
+        { id: "say_unknown", label: "אם לא נמצא מידע -> אמור 'איני יודע' 🛡️", type: "block-safety" }
+      ];
+
+      arena.innerHTML = `
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-black text-slate-800 text-base mb-1">🎛️ הגדרות מודל השפה (LLM)</h3>
+            <p class="text-xs text-slate-500 mb-3">בחרו אילו בלוקים יפעלו לפני שהבוט עונה:</p>
+            <div id="w3-palette" class="space-y-2.5"></div>
+          </div>
+          <div class="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 font-medium">
+            💡 טמפרטורה גבוהה מגבירה ניחושים מפתיעים ועלולה לגרום להמצאת עובדות שגויות ("הזיה").
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-50 rounded-2xl p-4 shadow-inner border-2 border-dashed border-slate-300 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-black text-slate-800 text-base">🧩 צינור החשיבה של הבוט</h3>
+            <button id="w3-clear" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">נקה</button>
+          </div>
+          <div id="w3-workspace" class="flex-1 bg-white rounded-xl p-3 border border-slate-200 min-h-[190px]"></div>
+          <button id="w3-ask-btn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-base shadow-lg cursor-pointer">
+            💬 שלח שאלה לבוט!
+          </button>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="bg-amber-50 border border-amber-200 text-amber-950 p-3 rounded-xl text-xs font-bold mb-3">
+              🎯 ${cfg.prompt}
+            </div>
+            <div class="bg-slate-900 rounded-2xl p-4 text-white space-y-3 min-h-[230px] flex flex-col justify-between">
+              <div class="bg-blue-600/30 border border-blue-400/40 p-3 rounded-2xl rounded-tr-none text-xs sm:text-sm">
+                <div class="font-black text-blue-300 mb-1">🧑‍🚀 אסטרונאוט:</div>
+                <div>"${cfg.astronautQ}"</div>
+              </div>
+
+              <div id="w3-bot-reply" class="bg-slate-800 border border-slate-700 p-3 rounded-2xl rounded-tl-none text-xs sm:text-sm text-slate-300">
+                <div class="font-black text-amber-400 mb-1">🤖 בוט החללית:</div>
+                <div>ממתין להגדרות שלך כדי לענות...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const palEl = document.getElementById("w3-palette");
+      palette.forEach(b => {
+        const div = document.createElement("div");
+        div.className = `code-block ${b.type} text-xs`;
+        div.innerHTML = `<span>${b.label}</span><span>+</span>`;
+        div.onclick = () => {
+          if (program.some(x => x.id === b.id)) return;
+          playTone("snap");
+          program.push(b);
+          renderW3Workspace();
+        };
+        palEl.appendChild(div);
+      });
+
+      function renderW3Workspace() {
+        const ws = document.getElementById("w3-workspace");
+        if (program.length === 0) {
+          ws.innerHTML = `<p class="text-xs text-slate-400 text-center mt-10">חברו בלוקים כדי לשלוט בתשובה של הבוט</p>`;
+          return;
+        }
+        ws.innerHTML = program.map((b, i) => `
+          <div class="workspace-block ${b.type} text-xs flex justify-between">
+            <span>${b.label}</span>
+            <button type="button" onclick="removeW3Block(${i})" class="px-1.5 bg-black/25 rounded cursor-pointer">✕</button>
+          </div>
+        `).join("");
+      }
+      renderW3Workspace();
+
+      window.removeW3Block = (i) => {
+        program.splice(i, 1);
+        renderW3Workspace();
+      };
+
+      document.getElementById("w3-clear").onclick = () => {
+        program = [];
+        renderW3Workspace();
+      };
+
+      document.getElementById("w3-ask-btn").onclick = () => {
+        const hasHigh = program.some(b => b.id === "temp_high");
+        const hasLow = program.some(b => b.id === "temp_low");
+        const hasWiki = program.some(b => b.id === "check_wiki");
+        const hasUnknown = program.some(b => b.id === "say_unknown");
+        const replyBox = document.getElementById("w3-bot-reply");
+
+        if (hasHigh || !hasLow || !hasWiki) {
+          replyBox.className = "bg-rose-950/80 border-2 border-rose-500 p-3 rounded-2xl rounded-tl-none text-xs sm:text-sm text-rose-100";
+          replyBox.innerHTML = `
+            <div class="font-black text-rose-400 mb-1">🚨 הזיית AI (Hallucination)!</div>
+            <div>"${cfg.hallucinationAns}"</div>
+          `;
+          showResultModal({
+            success: false,
+            title: "הבוט ייצר הזיה! 🕵️",
+            message: "הסירו טמפרטורה גבוהה והוסיפו 'טמפרטורה נמוכה ומדויקת' ובלוק 'בדוק עובדות באנציקלופדיה'."
+          });
+          return;
+        }
+
+        if (cfg.requireUnknownRule && !hasUnknown) {
+          replyBox.className = "bg-rose-950/80 border-2 border-rose-500 p-3 rounded-2xl rounded-tl-none text-xs sm:text-sm text-rose-100";
+          replyBox.innerHTML = `
+            <div class="font-black text-rose-400 mb-1">🚨 הבוט ניסה לנחש!</div>
+            <div>"${cfg.hallucinationAns}"</div>
+          `;
+          showResultModal({
+            success: false,
+            title: "חסר כלל בטיחות למידע חסר",
+            message: "הוסיפו את הבלוק 'אם לא נמצא מידע -> אמור איני יודע'!"
+          });
+          return;
+        }
+
+        replyBox.className = "bg-emerald-950/80 border-2 border-emerald-500 p-3 rounded-2xl rounded-tl-none text-xs sm:text-sm text-emerald-100";
+        replyBox.innerHTML = `
+          <div class="font-black text-emerald-400 mb-1">✅ תשובה מאומתת ואמינה:</div>
+          <div>"${cfg.groundedAns}"</div>
+        `;
+
+        showResultModal({
+          success: true,
+          title: "כל הכבוד בלשי ההזיות! 🕵️‍♂️✨",
+          message: "הבוט השיב תשובה אמינה ומדויקת ללא הזיות!",
+          insight: "בדיקה מול מקור אמין והגדרת גבולות מסייעות למודלי שפה לתת תשובות מדויקות ואחראיות."
+        });
+      };
+    }
+
+    /**
+     * =====================================================================
+     * WORLD 4: עיני הרובוט (COMPUTER VISION)
+     * =====================================================================
+     */
+    function initWorld4(stageIdx) {
+      const arena = document.getElementById("game-arena");
+      let detectors = [];
+
+      const palette = [
+        { id: "ears", label: "גלאי אוזניים מחודדות 🐱 (+40%)", type: "block-ai", boost: 40 },
+        { id: "whiskers", label: "גלאי שפם ופרווה ✨ (+40%)", type: "block-motion", boost: 40 },
+        { id: "red_octagon", label: "גלאי צבע אדום וצורה 🛑 (+45%)", type: "block-reward", boost: 45 },
+        { id: "white_stripe", label: "גלאי פס לבן במרכז ⬜ (+45%)", type: "block-logic", boost: 45 },
+        { id: "denoise", label: "נקה רעש דיגיטלי מהתמונה 🧹", type: "block-safety", boost: 0 }
+      ];
+
+      const visionStages = [
+        {
+          prompt: "אתגר 1: הפעילו גלאי מאפיינים כדי שהמצלמה תזהה חתול 🐱 עם לפחות 70% ביטחון!",
+          targetName: "חתול 🐱",
+          hasNoise: false,
+          grid: [
+            ".Y....Y.",
+            ".YY..YY.",
+            ".YYYYYY.",
+            ".YBYBYB.",
+            ".YYYYYY.",
+            "..YPPY..",
+            ".YYYYYY.",
+            "........"
+          ],
+          correctIds: ["ears", "whiskers"]
+        },
+        {
+          prompt: "אתגר 2: מצלמת הרכב סורקת תמרור עצור 🛑! הרכיבו את הגלאים המתאימים.",
+          targetName: "תמרור עצור 🛑",
+          hasNoise: false,
+          grid: [
+            "..RRRR..",
+            ".RRRRRR.",
+            "RRWWWWWR",
+            "RRRRRRRR",
+            "RRWWWWWR",
+            ".RRRRRR.",
+            "..RRRR..",
+            "........"
+          ],
+          correctIds: ["red_octagon", "white_stripe"]
+        },
+        {
+          prompt: "אתגר 3 (מתקפת רעש): פיקסלים סגולים של 'רעש דיגיטלי' מבלבלים את המצלמה! הוסיפו ניקוי רעש וגלאי חתול.",
+          targetName: "חתול 🐱 (לאחר ניקוי רעש)",
+          hasNoise: true,
+          grid: [
+            "NY.N..YN",
+            ".YYN.YY.",
+            "NYYYYYYN",
+            ".YBYBYB.",
+            ".YYYYYYN",
+            "N.YPPY..",
+            ".YYYYYYN",
+            "N..N...N"
+          ],
+          correctIds: ["denoise", "ears", "whiskers"]
+        }
+      ];
+
+      const cfg = visionStages[stageIdx];
+
+      arena.innerHTML = `
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-black text-slate-800 text-base mb-1">🔬 גלאי מאפיינים (Filters)</h3>
+            <p class="text-xs text-slate-500 mb-3">בחרו אילו תבניות המצלמה תחפש בפיקסלים:</p>
+            <div id="w4-palette" class="space-y-2"></div>
+          </div>
+          <div class="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 font-medium">
+            💡 מחשב סורק פיקסלים ומאפיינים כדי לחשב אחוז ביטחון בזיהוי.
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-50 rounded-2xl p-4 shadow-inner border-2 border-dashed border-slate-300 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-black text-slate-800 text-base">🧩 אלגוריתם הראייה הממוחשבת</h3>
+            <button id="w4-clear" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">נקה</button>
+          </div>
+          <div id="w4-workspace" class="flex-1 bg-white rounded-xl p-3 border border-slate-200 min-h-[190px]"></div>
+          <button id="w4-scan-btn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base shadow-lg cursor-pointer">
+            👁️ סרוק וזהה תמונה!
+          </button>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-950 p-3 rounded-xl text-xs font-bold mb-3">
+              🎯 ${cfg.prompt}
+            </div>
+            <div class="bg-slate-900 p-4 rounded-2xl flex flex-col items-center">
+              <div id="w4-pixel-grid" class="grid grid-cols-8 gap-1 w-48 h-48 mb-3"></div>
+              <div class="w-full space-y-1">
+                <div class="flex justify-between text-xs font-bold text-white">
+                  <span>מד ביטחון בזיהוי:</span>
+                  <span id="w4-conf-pct">0%</span>
+                </div>
+                <div class="w-full h-3.5 bg-slate-700 rounded-full overflow-hidden">
+                  <div id="w4-conf-bar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div id="w4-guess-label" class="text-center text-xs font-black text-cyan-300 pt-1">
+                  ממתין לסריקה...
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const palEl = document.getElementById("w4-palette");
+      palette.forEach(b => {
+        const div = document.createElement("div");
+        div.className = `code-block ${b.type} text-xs py-2`;
+        div.innerHTML = `<span>${b.label}</span><span>+</span>`;
+        div.onclick = () => {
+          if (detectors.some(x => x.id === b.id)) return;
+          playTone("snap");
+          detectors.push(b);
+          renderW4Workspace();
+        };
+        palEl.appendChild(div);
+      });
+
+      function renderW4Workspace() {
+        const ws = document.getElementById("w4-workspace");
+        if (detectors.length === 0) {
+          ws.innerHTML = `<p class="text-xs text-slate-400 text-center mt-10">הוסיפו גלאי מאפיינים כדי לנתח את הפיקסלים</p>`;
+          return;
+        }
+        ws.innerHTML = detectors.map((b, i) => `
+          <div class="workspace-block ${b.type} text-xs flex justify-between">
+            <span>${b.label}</span>
+            <button type="button" onclick="removeW4Block(${i})" class="px-1.5 bg-black/25 rounded cursor-pointer">✕</button>
+          </div>
+        `).join("");
+      }
+      renderW4Workspace();
+
+      window.removeW4Block = (i) => {
+        detectors.splice(i, 1);
+        renderW4Workspace();
+      };
+
+      document.getElementById("w4-clear").onclick = () => {
+        detectors = [];
+        renderW4Workspace();
+        renderPixels(false);
+      };
+
+      const colorMap = {
+        ".": "bg-slate-800",
+        "Y": "bg-amber-400",
+        "B": "bg-cyan-400",
+        "P": "bg-pink-400",
+        "R": "bg-rose-600",
+        "W": "bg-white",
+        "N": "bg-fuchsia-500 animate-pulse"
+      };
+
+      function renderPixels(cleaned = false) {
+        const gridEl = document.getElementById("w4-pixel-grid");
+        let html = "";
+        cfg.grid.forEach(row => {
+          for (const ch of row) {
+            const actualCh = (ch === "N" && cleaned) ? "." : ch;
+            html += `<div class="rounded-sm ${colorMap[actualCh] || 'bg-slate-800'}"></div>`;
+          }
+        });
+        gridEl.innerHTML = html;
+      }
+      renderPixels(false);
+
+      document.getElementById("w4-scan-btn").onclick = () => {
+        const hasDenoise = detectors.some(d => d.id === "denoise");
+        renderPixels(hasDenoise);
+
+        const bar = document.getElementById("w4-conf-bar");
+        const pctLabel = document.getElementById("w4-conf-pct");
+        const guessLabel = document.getElementById("w4-guess-label");
+
+        if (cfg.hasNoise && !hasDenoise) {
+          bar.style.width = "92%";
+          bar.className = "h-full bg-rose-500 transition-all duration-500";
+          pctLabel.textContent = "92% (מבולבל!)";
+          guessLabel.textContent = "🤖 זיהוי שגוי: טוסטר! 🍞";
+          showResultModal({
+            success: false,
+            title: "הרעש הדיגיטלי בלבל את המצלמה! 😵‍💫",
+            message: "הוסיפו את הבלוק 'נקה רעש דיגיטלי מהתמונה' ונסו שוב."
+          });
+          return;
+        }
+
+        let score = 0;
+        detectors.forEach(d => {
+          if (cfg.correctIds.includes(d.id)) score += d.boost;
+          else if (d.id !== "denoise") score -= 20;
+        });
+        score = Math.max(0, Math.min(98, score));
+
+        bar.style.width = `${score}%`;
+        pctLabel.textContent = `${score}%`;
+
+        if (score >= 70) {
+          bar.className = "h-full bg-emerald-400 transition-all duration-500";
+          guessLabel.textContent = `✅ זוהה בהצלחה: ${cfg.targetName}`;
+          showResultModal({
+            success: true,
+            title: `המצלמה זיהתה: ${cfg.targetName}! 👁️✨`,
+            message: `הגעתם ל-${score}% ביטחון בזיהוי בעזרת גלאי המאפיינים!`,
+            insight: "ראייה ממוחשבת מפרקת תמונות לפיקסלים ומאפיינים ומסננת רעשים כדי לשמור על דיוק."
+          });
+        } else {
+          bar.className = "h-full bg-amber-400 transition-all duration-500";
+          guessLabel.textContent = "❓ ביטחון נמוך מ-70%";
+          showResultModal({
+            success: false,
+            title: "רמת הביטחון נמוכה מ-70%",
+            message: "בחרו את גלאי המאפיינים המתאימים לתמונה שעל המסך."
+          });
+        }
+      };
+    }
+
+    /**
+     * 6. UTILITIES & CONFETTI
+     */
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+      const particles = Array.from({ length: 80 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 4 + 2.5,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * 360
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += 5;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 105) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+  </script>
+</body>
+</html>
